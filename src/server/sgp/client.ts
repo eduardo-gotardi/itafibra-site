@@ -4,10 +4,11 @@ import "server-only";
  * Cliente do SGP (somente servidor). Autenticação por token da aplicação
  * (campos "app" e "token"), que fica só no .env.local.
  *
- * Só existem as chamadas abaixo: consultar cliente, listar faturas e gerar
- * o PIX de uma fatura. De propósito NÃO há uma função genérica para "chamar
- * qualquer rota": baixa, cancelamento, estorno, geração de títulos e ordens
- * de serviço do SGP ficam inalcançáveis por este site.
+ * Só existem as chamadas abaixo: consultar cliente, listar faturas, gerar
+ * o PIX de uma fatura e, no envio de um pedido aprovado, listar planos e
+ * vencimentos e criar o pré-cadastro. De propósito NÃO há uma função
+ * genérica para "chamar qualquer rota": baixa, cancelamento, estorno,
+ * geração de títulos e ordens de serviço do SGP ficam inalcançáveis.
  *
  * Nada do corpo das respostas vai para o log (elas trazem dados pessoais e
  * senhas); em caso de erro, só o tipo do problema.
@@ -47,7 +48,13 @@ export function isSgpConfigured(): boolean {
   return sgpConfig() !== null;
 }
 
-async function post(path: string, fields: Record<string, string | number>): Promise<unknown> {
+type RawResponse = { status: number; json: unknown };
+
+/**
+ * POST com app/token. `accept` lista status de erro cujo corpo interessa
+ * (ex.: 400/402 do pré-cadastro, que explicam a recusa); os demais viram SgpError.
+ */
+async function request(path: string, fields: Record<string, string | number>, accept: readonly number[] = []): Promise<RawResponse> {
   const config = sgpConfig();
   if (!config) throw new SgpError("not_configured");
 
@@ -72,14 +79,18 @@ async function post(path: string, fields: Record<string, string | number>): Prom
   }
 
   if (response.status === 401 || response.status === 403) throw new SgpError("auth", response.status);
-  if (!response.ok) throw new SgpError("http", response.status);
+  if (!response.ok && !accept.includes(response.status)) throw new SgpError("http", response.status);
 
   const text = await response.text();
   try {
-    return JSON.parse(text) as unknown;
+    return { status: response.status, json: JSON.parse(text) as unknown };
   } catch {
     throw new SgpError("invalid_response", response.status);
   }
+}
+
+async function post(path: string, fields: Record<string, string | number>): Promise<unknown> {
+  return (await request(path, fields)).json;
 }
 
 function positive(n: number): number {
@@ -115,6 +126,25 @@ export async function sgpListarTitulos(options: {
 /** Gera (ou devolve o já gerado) PIX de uma fatura. Resposta bruta; passar por extractPixCode. */
 export async function sgpGerarPix(contractId: number, invoiceId: number): Promise<unknown> {
   return post(`/api/ura/pagamento/pix/${positive(invoiceId)}`, { contrato: positive(contractId) });
+}
+
+/** Planos cadastrados no SGP (resposta bruta; passar por parseSgpPlans). */
+export async function sgpListarPlanos(): Promise<unknown> {
+  return post("/api/precadastro/plano/list", {});
+}
+
+/** Dias de vencimento do SGP (resposta bruta; passar por findDueDayId). */
+export async function sgpListarVencimentos(): Promise<unknown> {
+  return post("/api/precadastro/vencimento/list", {});
+}
+
+/**
+ * Cria o pré-cadastro de pessoa física (e, com precadastro_ativar, o cliente e
+ * o contrato). Devolve status + corpo também nas recusas 400/402, que dizem o
+ * motivo (login ou CPF já existentes). Passar por interpretPrecadastro.
+ */
+export async function sgpCriarPreCadastro(fields: Record<string, string | number>): Promise<RawResponse> {
+  return request("/api/precadastro/F", fields, [400, 402, 409, 422]);
 }
 
 /** Só o tipo do erro, para log. */

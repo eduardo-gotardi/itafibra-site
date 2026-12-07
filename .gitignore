@@ -48,3 +48,6 @@ next-env.d.ts
 
 # configuracoes locais do Claude Code
 .claude/settings.local.json
+
+# scripts temporarios de teste
+tmp-e2e/

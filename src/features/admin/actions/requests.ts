@@ -8,10 +8,12 @@ import type { ServiceRequestStatus } from "@/features/hiring/types";
 import type { LeadStatus } from "@/features/leads/types";
 import { supabaseApprovalDeps } from "@/server/customers/approval-deps";
 import { rateLimit } from "@/server/rate-limit";
+import { isPrecadastroEnabled } from "@/server/sgp/precadastro-deps";
 import { getAdminClient } from "@/server/supabase/admin-client";
 
 import { DENIED, logAdminError, staffFor, text, UNAVAILABLE, type ActionResult, type ActionState } from "../action-utils";
 import { recordAuditSafely } from "../audit";
+import { sendToSgpAndRecord } from "../sgp-send";
 import { allowedRequestDecisions, canApproveRequest, canSetLeadStatus, requestStatusLabels } from "../rules";
 import { leadStatusSchema, requestDecisionSchema } from "../schemas";
 
@@ -113,6 +115,17 @@ export async function approveRequestAction(_prev: ActionState, formData: FormDat
       details: { customerId: result.customerId, accountCreated: result.accountCreated, temporaryPasswordIssued: Boolean(result.temporaryPassword) },
     });
 
+    // Envio ao SGP DEPOIS da aprovação: se o SGP falhar, a aprovação e a senha
+    // provisória continuam valendo e a equipe reenvia pela ficha do cliente.
+    let notice: { tone: "success" | "warning"; text: string } | undefined;
+    if (isPrecadastroEnabled()) {
+      const sgp = await sendToSgpAndRecord(ctx, result.subscriptionId);
+      notice =
+        sgp.status === "enviado"
+          ? { tone: "success", text: `SGP: ${sgp.message}` }
+          : { tone: "warning", text: `SGP: ${sgp.message}${sgp.status === "erro" ? " Use “Enviar ao SGP” na ficha do cliente." : ""}` };
+    }
+
     revalidatePath("/admin", "layout");
     return result.temporaryPassword
       ? {
@@ -120,11 +133,13 @@ export async function approveRequestAction(_prev: ActionState, formData: FormDat
           message: "Pedido aprovado. A Área do cliente foi liberada.",
           temporaryPassword: result.temporaryPassword,
           customerId: result.customerId,
+          notice,
         }
       : {
           ok: true,
           message: "Pedido aprovado. A conta de acesso deste cliente já existia, então a senha não foi alterada.",
           customerId: result.customerId,
+          notice,
         };
   } catch (error) {
     logAdminError("pedido-aprovar", error);

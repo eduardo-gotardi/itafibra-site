@@ -15,6 +15,8 @@ export type ActionResult =
       login?: string;
       /** Para links de continuação (ex.: ficha do cliente recém-aprovado) */
       customerId?: string;
+      /** Aviso extra (ex.: resultado do envio ao SGP depois da aprovação) */
+      notice?: { tone: "success" | "warning"; text: string };
     }
   | { ok: false; message: string; fieldErrors?: Record<string, string>; values?: Record<string, string> };
 

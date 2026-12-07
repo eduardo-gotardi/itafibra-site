@@ -22,10 +22,13 @@ export function ApproveRequestPanel({
   protocol,
   email,
   approvable,
+  sendsToSgp = false,
 }: {
   protocol: string;
   email: string | null;
   approvable: boolean;
+  /** true quando a aprovação também cria o cliente e o contrato no SGP */
+  sendsToSgp?: boolean;
 }) {
   const [state, action, pending] = useActionState(approveRequestAction, undefined);
 
@@ -34,6 +37,7 @@ export function ApproveRequestPanel({
       <Panel title="Pedido aprovado">
         <div className="space-y-4">
           <FormAlert tone="success">{state.message}</FormAlert>
+          {state.notice ? <FormAlert tone={state.notice.tone}>{state.notice.text}</FormAlert> : null}
           {state.temporaryPassword ? (
             <TemporaryPassword password={state.temporaryPassword} login={email ?? undefined} />
           ) : (
@@ -68,6 +72,7 @@ export function ApproveRequestPanel({
       <p className="text-sm text-muted-foreground">
         Cria o cadastro do cliente e a assinatura (aguardando instalação) e gera uma senha provisória para o login{" "}
         <strong className="text-navy-900">{email ?? "—"}</strong>.
+        {sendsToSgp ? " Em seguida, envia o cadastro ao SGP (cliente e contrato, sem OS)." : null}
       </p>
       <Button type="submit" disabled={pending || !email} className="h-10 bg-emerald-600 px-4 font-semibold hover:bg-emerald-700">
         {pending ? <Loader2 className="animate-spin" aria-hidden /> : <CheckCircle2 aria-hidden />}

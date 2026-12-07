@@ -60,8 +60,14 @@ export function PasswordInput(props: Omit<React.ComponentProps<"input">, "type">
   );
 }
 
-export function FormAlert({ tone = "error", children }: { tone?: "error" | "success"; children: React.ReactNode }) {
-  const Icon = tone === "error" ? AlertCircle : CheckCircle2;
+export function FormAlert({
+  tone = "error",
+  children,
+}: {
+  tone?: "error" | "success" | "warning";
+  children: React.ReactNode;
+}) {
+  const Icon = tone === "success" ? CheckCircle2 : AlertCircle;
   return (
     <div
       role={tone === "error" ? "alert" : "status"}
@@ -69,7 +75,9 @@ export function FormAlert({ tone = "error", children }: { tone?: "error" | "succ
         "flex items-start gap-2.5 rounded-md border px-3.5 py-3 text-sm leading-relaxed",
         tone === "error"
           ? "border-destructive/30 bg-destructive/5 text-destructive"
-          : "border-emerald-600/25 bg-emerald-50 text-emerald-800",
+          : tone === "warning"
+            ? "border-amber-500/30 bg-amber-50 text-amber-900"
+            : "border-emerald-600/25 bg-emerald-50 text-emerald-800",
       )}
     >
       <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />

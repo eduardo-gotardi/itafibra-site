@@ -111,6 +111,20 @@ tests/                      # testes (node --test)
 - O cliente lê todas as colunas dos próprios chamados: não guardar ali nada que seja só da equipe.
 - Não incluído: conversa com várias mensagens, anexos, avisos automáticos por e-mail ou WhatsApp.
 
+## Envio automático do cadastro ao SGP
+
+Ao **aprovar** um pedido, o site também cria o cliente e o contrato no SGP (rota de pré-cadastro com ativação, **sem OS**) e liga o contrato à assinatura. Requisitos:
+
+1. Migração `0007_sgp_precadastro.sql` aplicada.
+2. `SGP_FORMA_COBRANCA_ID` definida (e, se quiser, `SGP_PORTADOR_ID`, `SGP_POP_ID`, `SGP_VENDEDOR_ID`). Sem ela o envio fica desligado.
+3. Cada plano do site ligado ao plano correspondente do SGP (Planos → editar → "Plano no SGP"). O token do SGP precisa ter acesso às rotas `/api/precadastro/...`.
+
+Detalhes:
+- Login PPPoE no padrão `nome.sobrenome` (se já existir: `nome.sobrenome2`, `3`…). A senha do PPPoE é gerada e fica só no SGP.
+- Rede e senha do Wi-Fi escolhidas pelo cliente vão na observação do cliente no SGP.
+- O contrato nasce **Inativo** no SGP; as mensalidades só aparecem para o cliente depois que o contrato é ativado lá.
+- Se o SGP falhar, a aprovação continua valendo. A ficha do cliente mostra o andamento: **Enviado**, **Conferir no SGP** (algo já existe lá: confira e vincule o contrato) ou **Não enviado** (botão "Tentar enviar de novo"). Reenviar é seguro: o SGP recusa CPF repetido.
+
 ## Importar cliente do SGP
 
 Em **Clientes → Importar do SGP** (permissão `sgp.import`, migração `0006`), busca-se o CPF no SGP, escolhe-se o contrato e confere-se o formulário pré-preenchido. A importação cria cliente, assinatura ligada ao contrato e acesso com senha provisória (troca obrigatória no primeiro login). Se o CPF já tem cadastro, só a assinatura é adicionada. O Wi-Fi é opcional; sem ele as telas mostram "ainda não cadastrada".

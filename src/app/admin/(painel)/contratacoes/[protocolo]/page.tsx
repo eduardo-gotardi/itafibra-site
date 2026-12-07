@@ -9,6 +9,7 @@ import { findCustomerIdByRequest, getRequest, listTargetHistory } from "@/featur
 import { can } from "@/features/admin/permissions";
 import { allowedRequestDecisions, canApproveRequest, requestStatusLabels, requestStatusTone } from "@/features/admin/rules";
 import { requireStaff } from "@/features/admin/session";
+import { isPrecadastroEnabled } from "@/server/sgp/precadastro-deps";
 import { InfoList, Panel, StatusBadge } from "@/features/customer-area/components/ui";
 import { formatBRL, formatDateTime, formatIsoDate } from "@/lib/format";
 import { formatCep, formatCpf, formatPhone } from "@/lib/validation/br";
@@ -100,7 +101,12 @@ export default async function AdminRequestPage({ params }: Props) {
         </div>
 
         <div className="space-y-6">
-          <ApproveRequestPanel protocol={request.protocol} email={request.email} approvable={approvable} />
+          <ApproveRequestPanel
+            protocol={request.protocol}
+            email={request.email}
+            approvable={approvable}
+            sendsToSgp={isPrecadastroEnabled()}
+          />
 
           {customerId ? (
             <Panel title="Cliente">

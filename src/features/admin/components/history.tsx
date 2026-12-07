@@ -81,6 +81,12 @@ export function describeAudit(item: AuditItem): string {
     case "subscription.sgp-link":
     case "subscription.sgp-unlink":
       return typeof d.contractId === "number" ? `contrato ${d.contractId}` : "";
+    case "subscription.sgp-send": {
+      const label = d.result === "enviado" ? "contrato criado" : d.result === "pendente" ? "pendente de conferência" : "não enviado";
+      return typeof d.contractId === "number" ? `${label} · contrato ${d.contractId}` : label;
+    }
+    case "plan.sgp-link":
+      return typeof d.sgpPlanId === "number" ? `plano ${d.sgpPlanId} do SGP` : "ligação removida";
     case "lead.status":
       return `→ ${leadStatusLabels[d.to as keyof typeof leadStatusLabels] ?? String(d.to)}`;
     case "staff.create":

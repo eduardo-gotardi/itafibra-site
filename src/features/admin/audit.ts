@@ -53,6 +53,8 @@ export const auditActionLabels: Record<string, string> = {
   "subscription.sgp-link": "Vinculou contrato do SGP",
   "customer.import-sgp": "Importou cliente do SGP",
   "subscription.sgp-unlink": "Desvinculou contrato do SGP",
+  "subscription.sgp-send": "Enviou cadastro ao SGP",
+  "plan.sgp-link": "Ligou plano ao SGP",
   "plan.create": "Criou plano",
   "plan.update": "Editou plano",
   "staff.create": "Cadastrou funcionário",

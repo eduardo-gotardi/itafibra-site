@@ -5,11 +5,88 @@ import { loadContractInvoices, logPaymentsError, paymentsToday, readSgpLinks, to
 import { contractTone, parseContracts, type SgpContract } from "@/features/payments/sgp";
 import { formatBRL, formatIsoDate } from "@/lib/format";
 import { sgpConfig, sgpConsultarCliente } from "@/server/sgp/client";
+import { isPrecadastroEnabled } from "@/server/sgp/precadastro-deps";
+import { getAdminClient } from "@/server/supabase/admin-client";
 
 import { linkSgpContractAction, unlinkSgpContractAction } from "../actions/sgp";
+import { sendSubscriptionToSgpAction } from "../actions/sgp-send";
 import { InlineActionButton } from "./small-actions";
 
 type Sub = { id: string; planName: string };
+
+type SyncInfo = { status: string | null; message: string | null; at: string | null; login: string | null };
+
+/** Andamento do envio automático ao SGP (migração 0007). Sem a migração, volta vazio. */
+async function readSyncInfo(ids: string[]): Promise<Map<string, SyncInfo>> {
+  const out = new Map<string, SyncInfo>();
+  if (!ids.length) return out;
+  const { data, error } = await getAdminClient()
+    .from("subscriptions")
+    .select("id, sgp_sync_status, sgp_sync_message, sgp_sync_at, sgp_pppoe_login")
+    .in("id", ids);
+  if (error) {
+    if (error.code === "42703" || error.code === "PGRST204") return out;
+    throw new Error(`subscriptions: ${error.code ?? "unknown"}`);
+  }
+  for (const row of data ?? []) {
+    out.set(row.id as string, {
+      status: (row.sgp_sync_status as string | null) ?? null,
+      message: (row.sgp_sync_message as string | null) ?? null,
+      at: (row.sgp_sync_at as string | null) ?? null,
+      login: (row.sgp_pppoe_login as string | null) ?? null,
+    });
+  }
+  return out;
+}
+
+const SYNC_LABELS: Record<string, { label: string; tone: "success" | "warning" | "danger" | "neutral" }> = {
+  enviando: { label: "Enviando ao SGP", tone: "neutral" },
+  enviado: { label: "Enviado ao SGP", tone: "success" },
+  pendente: { label: "Conferir no SGP", tone: "warning" },
+  erro: { label: "Não enviado", tone: "danger" },
+};
+
+function SyncBlock({ subs, sync, canSend }: { subs: Sub[]; sync: Map<string, SyncInfo>; canSend: boolean }) {
+  if (!subs.length) return null;
+  return (
+    <div>
+      <h3 className="text-sm font-semibold text-navy-900">Envio do cadastro ao SGP</h3>
+      <ul className="mt-3 space-y-3">
+        {subs.map((s) => {
+          const info = sync.get(s.id);
+          const meta = info?.status ? SYNC_LABELS[info.status] : null;
+          const stale = info?.status === "enviando" && info.at ? Date.now() - new Date(info.at).getTime() > 3 * 60_000 : false;
+          const canRetry = canSend && (!info?.status || info.status === "erro" || stale);
+          return (
+            <li key={s.id} className="rounded-md border p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-sm font-medium text-navy-900">{s.planName}</p>
+                <StatusBadge tone={meta?.tone ?? "neutral"}>{meta?.label ?? "Ainda não enviado"}</StatusBadge>
+              </div>
+              {info?.message ? <p className="mt-2 text-sm text-muted-foreground">{info.message}</p> : null}
+              {info?.login ? (
+                <p className="mt-1 text-[13px] text-muted-foreground">
+                  Login PPPoE usado: <span className="font-mono">{info.login}</span>
+                </p>
+              ) : null}
+              {canRetry ? (
+                <div className="mt-3 border-t pt-3">
+                  <InlineActionButton
+                    action={sendSubscriptionToSgpAction}
+                    fields={{ subscriptionId: s.id }}
+                    label={info?.status ? "Tentar enviar de novo" : "Enviar ao SGP"}
+                    variant="primary"
+                    confirm="Enviar este cadastro ao SGP? Cria o cliente e o contrato lá (sem OS)."
+                  />
+                </div>
+              ) : null}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
 
 function Message({ children }: { children: React.ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
@@ -60,6 +137,14 @@ export async function SgpPanel({
     );
   }
 
+  let sync = new Map<string, SyncInfo>();
+  try {
+    sync = await readSyncInfo(subscriptions.map((s) => s.id));
+  } catch (error) {
+    logPaymentsError("admin-sgp-envio", error);
+  }
+  const sendEnabled = isPrecadastroEnabled();
+
   const linkedContractIds = new Set([...links.values()].map((l) => l.contractId).filter((id): id is number => id !== null));
   const unlinkedSubs = subscriptions.filter((s) => !links.get(s.id)?.contractId);
   const today = paymentsToday();
@@ -101,6 +186,11 @@ export async function SgpPanel({
                       <StatusBadge tone="warning">Não encontrado pelo CPF</StatusBadge>
                     )}
                   </div>
+                  {sync.get(sub.id)?.login ? (
+                    <p className="mt-1 text-[13px] text-muted-foreground">
+                      Login PPPoE: <span className="font-mono">{sync.get(sub.id)?.login}</span>
+                    </p>
+                  ) : null}
                   {failed ? (
                     <p className="mt-2 text-sm text-red-700">Não foi possível carregar as mensalidades agora.</p>
                   ) : open.length === 0 ? (
@@ -137,6 +227,10 @@ export async function SgpPanel({
               );
             })}
           </div>
+        ) : null}
+
+        {sendEnabled || unlinkedSubs.some((s) => sync.get(s.id)?.status) ? (
+          <SyncBlock subs={unlinkedSubs} sync={sync} canSend={canLink && sendEnabled} />
         ) : null}
 
         <div>
