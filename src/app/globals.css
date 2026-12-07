@@ -1,0 +1,137 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+@custom-variant dark (&:is(.dark *));
+
+/* ------------------------------------------------------------------
+ * ITAFIBRA — Design tokens
+ * Paleta: azul-marinho (navy), azul da marca (extraído do logotipo,
+ * ~#153C81), branco e cinzas neutros. "signal" é o destaque luminoso
+ * usado com parcimônia sobre fundos escuros.
+ * ------------------------------------------------------------------ */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-body);
+  --font-heading: var(--font-display);
+  --font-mono: var(--font-mono-face);
+
+  --color-navy-950: #061227;
+  --color-navy-900: #0a1c3a;
+  --color-navy-800: #0f2a52;
+  --color-navy-700: #163a6e;
+
+  --color-brand-50: #eef4fc;
+  --color-brand-100: #d9e6f8;
+  --color-brand-200: #b3cdf0;
+  --color-brand-500: #2563c9;
+  --color-brand-600: #1c51ad;
+  --color-brand-700: #153c81;
+  --color-brand-800: #11306a;
+
+  --color-signal: #4cc3ff;
+  --color-signal-soft: #a9e3ff;
+
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+
+  --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+
+  --animate-ring-soft: ring-soft 2.8s cubic-bezier(0.33, 1, 0.68, 1) infinite;
+  @keyframes ring-soft {
+    0% { transform: scale(1); opacity: 0.7; }
+    100% { transform: scale(1.9); opacity: 0; }
+  }
+
+  --animate-pulse-line: pulse-line 3.2s ease-in-out infinite;
+  @keyframes pulse-line {
+    0% { stroke-dashoffset: 240; opacity: 0; }
+    15% { opacity: 1; }
+    85% { opacity: 1; }
+    100% { stroke-dashoffset: 0; opacity: 0; }
+  }
+}
+
+:root {
+  --radius: 0.5rem;
+  --background: #ffffff;
+  --foreground: #0b1730;
+  --card: #ffffff;
+  --card-foreground: #0b1730;
+  --popover: #ffffff;
+  --popover-foreground: #0b1730;
+  --primary: #1c51ad;
+  --primary-foreground: #ffffff;
+  --secondary: #eef2f7;
+  --secondary-foreground: #0f2a52;
+  --muted: #f3f5f9;
+  --muted-foreground: #5a6478;
+  --accent: #eef4fc;
+  --accent-foreground: #11306a;
+  --destructive: #c62828;
+  --border: #e2e7ef;
+  --input: #d5dce7;
+  --ring: #2563c9;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans scroll-smooth;
+    scroll-padding-top: 5rem;
+  }
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  h1, h2, h3, h4 {
+    @apply font-heading tracking-tight;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer utilities {
+  /* Grade técnica sutil para fundos escuros */
+  .bg-grid-dark {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px);
+    background-size: 48px 48px;
+  }
+  .bg-grid-light {
+    background-image:
+      linear-gradient(to right, rgb(15 42 82 / 0.05) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(15 42 82 / 0.05) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+}
